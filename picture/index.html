@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Фотографии</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f2f3f5; color: #202124; font-family: system-ui, sans-serif; }
+    body:has(dialog[open]) { overflow: hidden; }
+    main { max-width: 860px; margin: auto; padding: 16px 10px 24px; }
+    h1 { margin: 0 0 16px; font-size: 1.5rem; }
+    .gallery { display: grid; gap: 12px; }
+    .gallery a { display: block; border-radius: 8px; overflow: hidden; background: white; }
+    .gallery img { display: block; width: 100%; height: auto; }
+    dialog { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #111; color: white; }
+    dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+    header, footer { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+    header { justify-content: space-between; }
+    footer { justify-content: center; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+    button, .original { display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: #303030; color: white; font: inherit; text-decoration: none; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .4; cursor: default; }
+    #large-photo { width: 100%; height: 100%; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Фотографии</h1>
+    <p id="status" role="status">Загрузка фотографий…</p>
+    <div class="gallery"></div>
+  </main>
+
+  <dialog aria-label="Просмотр фотографий">
+    <header>
+      <span id="position" aria-live="polite"></span>
+      <button id="close" type="button" aria-label="Закрыть" autofocus>✕</button>
+    </header>
+    <img id="large-photo" alt="">
+    <footer>
+      <button id="previous" type="button" aria-label="Предыдущая фотография">←</button>
+      <a class="original">Оригинал</a>
+      <button id="next" type="button" aria-label="Следующая фотография">→</button>
+    </footer>
+  </dialog>
+
+  <script>
+    const gallery = document.querySelector('.gallery');
+    const status = document.querySelector('#status');
+    const photos = [];
+    const fileOrder = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
+    const supportedImage = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
+    const viewer = document.querySelector('dialog');
+    const largePhoto = document.querySelector('#large-photo');
+    const position = document.querySelector('#position');
+    const original = document.querySelector('.original');
+    const previous = document.querySelector('#previous');
+    const next = document.querySelector('#next');
+    let current = 0;
+    let touchStart = null;
+
+    function showPhoto(index) {
+      if (index < 0 || index >= photos.length) return;
+      current = index;
+      const photo = photos[index];
+      largePhoto.src = photo.href;
+      largePhoto.alt = photo.querySelector('img').alt;
+      original.href = photo.href;
+      position.textContent = `${index + 1} из ${photos.length}`;
+      previous.disabled = index === 0;
+      next.disabled = index === photos.length - 1;
+    }
+
+    function addPhoto(name) {
+      const photo = document.createElement('a');
+      photo.href = './' + encodeURIComponent(name);
+      const image = document.createElement('img');
+      image.src = photo.href;
+      image.alt = name;
+      image.decoding = 'async';
+      const index = photos.length;
+      if (index > 0) image.loading = 'lazy';
+      photo.append(image);
+      photo.addEventListener('click', (event) => {
+        if (typeof viewer.showModal !== 'function' ||
+            event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        showPhoto(index);
+        viewer.showModal();
+      });
+      photos.push(photo);
+      gallery.append(photo);
+    }
+
+    async function loadPhotos() {
+      const url = 'https://api.github.com/repos/let-ber/let-ber.github.io/contents/picture?ref=main';
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const entries = await response.json();
+        if (!Array.isArray(entries)) throw new Error('Неверный формат списка');
+        const names = entries
+          .filter((entry) => entry.type === 'file' && supportedImage.test(entry.name))
+          .map((entry) => entry.name)
+          .sort((a, b) => fileOrder.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0));
+        names.forEach(addPhoto);
+        if (names.length) {
+          status.hidden = true;
+        } else {
+          status.textContent = 'В папке пока нет фотографий.';
+        }
+      } catch {
+        status.textContent = 'Не удалось загрузить фотографии. Попробуйте обновить страницу.';
+      }
+    }
+
+    document.querySelector('#close').addEventListener('click', () => viewer.close());
+    previous.addEventListener('click', () => showPhoto(current - 1));
+    next.addEventListener('click', () => showPhoto(current + 1));
+    viewer.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') showPhoto(current - 1);
+      if (event.key === 'ArrowRight') showPhoto(current + 1);
+    });
+
+    largePhoto.addEventListener('touchstart', (event) => {
+      touchStart = event.touches.length === 1 ? event.touches[0] : null;
+    }, { passive: true });
+
+    largePhoto.addEventListener('touchend', (event) => {
+      if (touchStart && event.touches.length === 0) {
+        const touch = event.changedTouches[0];
+        const horizontal = touch.clientX - touchStart.clientX;
+        const vertical = touch.clientY - touchStart.clientY;
+        if (Math.abs(horizontal) > 48 && Math.abs(horizontal) > Math.abs(vertical) * 1.5) {
+          showPhoto(current + (horizontal < 0 ? 1 : -1));
+        }
+      }
+      touchStart = null;
+    }, { passive: true });
+
+    largePhoto.addEventListener('touchcancel', () => { touchStart = null; });
+    loadPhotos();
+  </script>
+</body>
+</html>
