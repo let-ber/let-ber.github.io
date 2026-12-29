@@ -1,0 +1,66 @@
+/* Новогоднее оформление главной. Чтобы убрать после праздников,
+   удалите подключение файлов и блоки в index.html. */
+
+.ny-greeting {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+}
+
+.ny-tree {
+    flex: none;
+    width: 48px;
+    height: 60px;
+}
+
+.ny-star {
+    fill: #f2b94b;
+}
+
+.ny-text {
+    margin: 0;
+    font-family: 'Marck Script', 'Segoe Script', cursive;
+    font-size: clamp(27px, 7.6vw, 38px);
+    line-height: 1.05;
+    text-align: center;
+    color: #35566b;
+}
+
+.ny-text span {
+    display: block;
+    white-space: nowrap;
+}
+
+/* вторая строка чуть смещена, как в открытке */
+.ny-text span:last-child {
+    padding-left: 24px;
+}
+
+/* росчерк под надписью */
+.ny-text::after {
+    content: "";
+    display: block;
+    width: 65%;
+    height: 8px;
+    margin: 0 0 0 auto;
+    border-bottom: 2px solid rgba(47, 182, 115, .55);
+    border-radius: 0 0 50% 50%;
+}
+
+/* уравновешиваем ёлочку, чтобы надпись стояла по центру */
+.ny-greeting::after {
+    content: "";
+    width: 24px;
+}
+
+/* снег поверх страницы, но клики проходят сквозь него */
+#ny-snow {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+}
